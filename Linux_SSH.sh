@@ -2,6 +2,14 @@
 source ./KeyGeneration.sh
 REGION=ap-south-2
 
+KEY_FILE="$HOME/.ssh/linuxSSHkey"
+
+if [ ! -f "$KEY_FILE" ]; then
+    ssh-keygen -t rsa -b 4096 -f "$KEY_FILE" -N ""
+else
+    echo "Key already exists at $KEY_FILE; skipping generation."
+fi
+
 #Query for VPC-ID
 VPC_ID=$(aws ec2 describe-vpcs \
   --filters "Name=is-default,Values=true" \
