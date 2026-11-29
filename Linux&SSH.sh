@@ -1,5 +1,6 @@
 #!/bin/bash
-REGION=us-east-1
+source ./KeyGeneration.sh
+REGION=ap-south-2
 
 #Query for VPC-ID
 VPC_ID=$(aws ec2 describe-vpcs \
@@ -7,14 +8,25 @@ VPC_ID=$(aws ec2 describe-vpcs \
   --query "Vpcs[0].VpcId" \
   --output text)
 
-# creating security group
-SG_ID=$(aws ec2 create-security-group \
-    --group-name Linux-SG \
-    --description "linux security group" \
-    --vpc-id "$VPC_ID" \
-    --region "$REGION" \
-    --query 'GroupId' \
-    --output text)
+SG_NAME=Linux-SG
+
+SG_ID=$(aws ec2 describe-security-groups \
+    --filters "Name=group-name,Values=$SG_NAME" "Name=vpc-id,Values=$VPC_ID" \
+    --query "SecurityGroups[0].GroupId" \
+    --output text 2>/dev/null)
+
+if [[ -n "$SG_ID" && "$SG_ID" != "None" ]]; then
+    echo "Security Group exists (ID: $SG_ID)."
+else
+    echo "Security Group does NOT exist."
+    # creating security group
+    SG_ID=$(aws ec2 create-security-group \
+        --group-name Linux-SG \
+        --description "linux security group" \
+        --vpc-id "$VPC_ID" \
+        --region "$REGION" \
+        --query 'GroupId' \
+        --output text)
 
 # Verify creation succeeded
 if [ -z "$SG_ID" ]; then
@@ -23,6 +35,9 @@ if [ -z "$SG_ID" ]; then
 fi
 
 echo "Successfully created Security Group with ID: $SG_ID"
+fi
+
+
 
 # 2. Add inbound rules (e.g., Allow SSH on port 22 and HTTP on port 80)
 echo "Adding inbound rules..."
@@ -41,4 +56,17 @@ Instance_ID=$(aws ec2 run-instances \
     --key-name  linuxSSHkey\
     --security-group-ids "$SG_ID" \
     --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=LINUX2023-Server}]')
+
+
+PUBLIC_IP=$(aws ec2 describe-instances \
+  --instance-ids "$Instance_ID" \
+  --region "$REGION" \
+  --query 'Reservations[0].Instances[0].PublicIpAddress' \
+  --output text)
+
+
+
+# Connect to the EC2 instance
+ssh -o "IdentitiesOnly=yes" -i "$KEY_PATH" "ec2-user@$PUBLIC_IP
+
 
