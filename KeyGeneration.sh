@@ -1,5 +1,4 @@
 #!/bin/bash
-set -euo pipefail
 
 KEY_NAME="linuxSSHkey"
 AWS_REGION="us-east-1"
